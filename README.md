@@ -8,6 +8,9 @@ nobody is ejected — the skipped member keeps their place for later rounds.
 
 Built for **Stellar Hacks: Full Orbit** (Payments & Money) on DoraHacks.
 
+- **Live demo:** https://arisan-stellar.vercel.app
+- **Demo video (85s):** https://raw.githubusercontent.com/Angklers/arisan-stellar/main/out/demo.mp4
+
 ## How it works
 
 1. The admin deploys the contract with a fixed contribution (stroops per
