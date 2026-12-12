@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arisan on Stellar — rotating savings, no organizer holds the money</title>
+<meta name="description" content="A rotating savings circle (arisan) as a Soroban contract on Stellar testnet. Fixed XLM contribution per round, payout in join order, missed recipient skipped — never ejected.">
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --card:#141b33; --line:#263056; --text:#e8ecf8; --muted:#9aa7c7; --accent:#7dd3fc; --good:#4ade80; --warn:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  main { max-width:880px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:2rem; margin:0 0 8px; }
+  h2 { font-size:1.2rem; margin:32px 0 12px; }
+  p.lede { color:var(--muted); font-size:1.05rem; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:14px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat b { display:block; font-size:1.35rem; }
+  .stat span { color:var(--muted); font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  a { color:var(--accent); text-decoration:none; word-break:break-all; }
+  a:hover { text-decoration:underline; }
+  code { background:#0d1430; padding:2px 6px; border-radius:6px; word-break:break-all; font-size:.9em; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; border:1px solid var(--line); font-size:.85rem; }
+  .pill.good { color:var(--good); border-color:var(--good); }
+  .pill.warn { color:var(--warn); border-color:var(--warn); }
+  ol li { margin:6px 0; }
+  .muted { color:var(--muted); }
+  button { background:var(--accent); color:#06283d; border:0; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  footer { color:var(--muted); font-size:.9rem; margin-top:40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arisan on Stellar</h1>
+  <p class="lede">A rotating savings circle (<b>arisan</b>) as a Soroban contract.
+  No organizer ever holds the money: members contribute a fixed amount of native
+  XLM each round, the pot pays out in join order, and a recipient who missed the
+  round is <b>skipped — never ejected</b> — keeping their place for later rounds.</p>
+  <p class="muted">Built for Stellar Hacks: Full Orbit (Payments &amp; Money) · Stellar <b>testnet</b> · read-only demo, no wallet needed.</p>
+
+  <h2>Live circle state <span id="live-badge" class="pill warn">loading from testnet…</span></h2>
+  <div class="card">
+    <div class="grid">
+      <div class="stat"><b id="st-status">—</b><span>status</span></div>
+      <div class="stat"><b id="st-round">—</b><span>round</span></div>
+      <div class="stat"><b id="st-contribution">—</b><span>contribution / member / round</span></div>
+      <div class="stat"><b id="st-balance">—</b><span>contract balance</span></div>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Member (join order = payout order)</th><th>Received pot?</th></tr></thead>
+      <tbody id="members"><tr><td colspan="3" class="muted">Reading contract state…</td></tr></tbody>
+    </table>
+    <p class="muted" id="state-note">State is read live from the Soroban testnet RPC (<code>get_state</code> simulation) — nothing here is hard-coded except the contract ID.</p>
+  </div>
+
+  <h2>How it works</h2>
+  <div class="card">
+    <ol>
+      <li>Admin deploys with a fixed contribution (demo: 1 XLM per member per round).</li>
+      <li>Members <code>join</code> while the circle is Open. <b>Join order is payout order.</b></li>
+      <li>Admin <code>start</code>s the circle, locking membership.</li>
+      <li>Each round every member <code>contribute</code>s; native XLM moves via the Stellar Asset Contract (SAC) into the contract.</li>
+      <li>Anyone can crank <code>payout()</code>. The recipient is the first member who has not received yet <b>and</b> contributed this round — so a scheduled recipient who missed is passed over, not ejected.</li>
+      <li>The full pot is paid out, so the contract balance returns to exactly 0 after every payout. After the last member receives, the circle is Finished.</li>
+    </ol>
+    <p class="muted">Demo story: Round 1 Alice receives 3 XLM. Round 2 Bob misses, so the 2 XLM pot passes to Carol. Round 3 Bob still receives 3 XLM. Final balance: 0.</p>
+  </div>
+
+  <h2>Verify it yourself</h2>
+  <div class="card">
+    <table>
+      <tbody>
+        <tr><th>Contract</th><td><a href="https://stellar.expert/explorer/testnet/contract/CBXV4MZTXPV4IPRVEXXT72OMOHYKNV5XVMMFSNWSQAHEQI6KMZP4WJAA">CBXV4MZTXPV4IPRVEXXT72OMOHYKNV5XVMMFSNWSQAHEQI6KMZP4WJAA</a></td></tr>
+        <tr><th>Deploy tx</th><td><a href="https://stellar.expert/explorer/testnet/tx/e0a172c0e5cbf0255d761be83e5806307eb8f7b903b9ae5cf4981d08d4b542d2">e0a172c0…542d2</a></td></tr>
+        <tr><th>R1 payout → Alice (3 XLM)</th><td><a href="https://stellar.expert/explorer/testnet/tx/19872275f8941401f52d5e95bf0a288f647016410c4d58820a46fd224ca73259">19872275…73259</a></td></tr>
+        <tr><th>R2 payout → Carol (2 XLM, Bob missed)</th><td><a href="https://stellar.expert/explorer/testnet/tx/dc0a2081a2c5f048158e4b7cb4f886ff85f82e62d7b3fb36c411ee130f7c3b84">dc0a2081…3b84</a></td></tr>
+        <tr><th>R3 payout → Bob (3 XLM)</th><td><a href="https://stellar.expert/explorer/testnet/tx/20a07907033911c66ead71c26520c1b943b56fe3632e1e71bafcc87f375fb34a">20a07907…fb34a</a></td></tr>
+        <tr><th>Source</th><td><a href="https://github.com/Angklers/arisan-stellar">github.com/Angklers/arisan-stellar</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Wallet (optional)</h2>
+  <div class="card">
+    <p class="muted">This demo is read-only and works without a wallet. If you use
+    <a href="https://www.freighter.app/">Freighter</a>, you can connect to see your testnet address — no transaction is ever requested.</p>
+    <button id="connect" disabled>Checking for Freighter…</button>
+    <p id="wallet-out" class="muted"></p>
+  </div>
+
+  <footer>Testnet only — demo accounts were friendbot-funded throwaway keys; no real funds.
+  Prior-work disclosure: the arisan mechanic was previously built by the author on other chains
+  (arisan-aevum, arisan-gno); this is a fresh Stellar/Soroban implementation.</footer>
+</main>
+
+<script type="module">
+const CONTRACT_ID = 'CBXV4MZTXPV4IPRVEXXT72OMOHYKNV5XVMMFSNWSQAHEQI6KMZP4WJAA';
+const RPC_URL = 'https://soroban-testnet.stellar.org';
+// Any funded testnet account works as simulation source; this is the demo admin (public address only).
+const SOURCE = 'GCKBHMEROZSYPQSGJSZSK24K4ARFGJUYDELAESRKS5PCBP2ZANYAHE23';
+const NAMES = {
+  'GCPLJAI5LIZOFQOHGVCOIIX3GVJ6OMIOD2VGUX6FALCACKHETXZCF72Z': 'Alice',
+  'GBUTOUD5HXXTIVNASBQJODINRN3CN6OA4W36OBOPH2I7XNQT4ZM6DOWC': 'Bob',
+  'GC74UG7RHVNZMKU2EOALHKTSWMABHHPHMVTJWYQ6PUJ4XKLOJOH2VMVO': 'Carol',
+};
+// Verified snapshot from the 2026-12-12 demo run, used only if live RPC is unreachable.
+const FALLBACK = {
+  status: 'Finished', round: 3, contributionXlm: '1', balanceXlm: '0',
+  members: Object.keys(NAMES).map(a => ({ address: a, received: true })),
+};
+
+const $ = id => document.getElementById(id);
+const short = a => a.slice(0, 6) + '…' + a.slice(-4);
+const xlm = stroops => (Number(BigInt(stroops)) / 1e7).toString();
+
+function render(state, live) {
+  $('st-status').textContent = state.status;
+  $('st-round').textContent = state.round;
+  $('st-contribution').textContent = state.contributionXlm + ' XLM';
+  $('st-balance').textContent = state.balanceXlm + ' XLM';
+  $('members').innerHTML = state.members.map((m, i) =>
+    `<tr><td>${i + 1}</td><td>${NAMES[m.address] ? NAMES[m.address] + ' · ' : ''}` +
+    `<a href="https://stellar.expert/explorer/testnet/account/${m.address}">${short(m.address)}</a></td>` +
+    `<td>${m.received ? '<span class="pill good">yes</span>' : '<span class="pill warn">not yet</span>'}</td></tr>`
+  ).join('');
+  const badge = $('live-badge');
+  badge.textContent = live ? 'live from testnet RPC' : 'RPC unreachable — verified snapshot 2026-12-12';
+  badge.className = 'pill ' + (live ? 'good' : 'warn');
+}
+
+async function loadLive() {
+  const sdk = await import('https://esm.sh/@stellar/stellar-sdk@17.5.0');
+  const server = new sdk.rpc.Server(RPC_URL);
+  const contract = new sdk.Contract(CONTRACT_ID);
+  async function simulate(fn, ...args) {
+    const account = await server.getAccount(SOURCE);
+    const tx = new sdk.TransactionBuilder(account, { fee: '100', networkPassphrase: sdk.Networks.TESTNET })
+      .addOperation(contract.call(fn, ...args)).setTimeout(30).build();
+    const sim = await server.simulateTransaction(tx);
+    if (sdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+    return sdk.scValToNative(sim.result.retval);
+  }
+  const s = await simulate('get_state');
+  const members = [];
+  for (const addr of s.members) {
+    const a = addr.toString();
+    members.push({ address: a, received: await simulate('has_received', new sdk.Address(a).toScVal()) });
+  }
+  const statusName = ['Open', 'Active', 'Finished'][s.status] ?? String(s.status);
+  render({
+    status: statusName, round: s.round,
+    contributionXlm: xlm(s.contribution), balanceXlm: xlm(s.balance),
+    members,
+  }, true);
+}
+
+loadLive().catch(err => { console.warn('live state failed', err); render(FALLBACK, false); });
+
+// Optional Freighter connect — display only, never signs anything.
+const btn = $('connect');
+if (window.freighterApi) {
+  btn.disabled = false; btn.textContent = 'Connect Freighter (view only)';
+  btn.onclick = async () => {
+    try {
+      const { address } = await window.freighterApi.requestAccess();
+      $('wallet-out').textContent = 'Connected: ' + address;
+    } catch (e) { $('wallet-out').textContent = 'Connection declined.'; }
+  };
+} else {
+  btn.textContent = 'Freighter not detected (not required)';
+}
+</script>
+</body>
+</html>
