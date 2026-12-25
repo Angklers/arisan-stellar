@@ -132,8 +132,29 @@ function render(state, live) {
   badge.className = 'pill ' + (live ? 'good' : 'warn');
 }
 
+// Load the official UMD bundle (window.StellarSdk). The esm.sh build's HTTP
+// layer throws "r.clone is not a function" in browsers, which silently forced
+// the snapshot fallback; unpkg primary, jsDelivr fallback.
+async function loadSdk() {
+  const urls = [
+    'https://unpkg.com/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js',
+    'https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js',
+  ];
+  for (const url of urls) {
+    try {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url; s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      if (window.StellarSdk) return window.StellarSdk;
+    } catch (e) { /* try next CDN */ }
+  }
+  throw new Error('Stellar SDK failed to load from all CDNs');
+}
+
 async function loadLive() {
-  const sdk = await import('https://esm.sh/@stellar/stellar-sdk@17.5.0');
+  const sdk = await loadSdk();
   const server = new sdk.rpc.Server(RPC_URL);
   const contract = new sdk.Contract(CONTRACT_ID);
   async function simulate(fn, ...args) {
